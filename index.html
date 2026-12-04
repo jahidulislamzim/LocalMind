@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <!-- Primary SEO -->
+  <title>LocalMind – Free AI Hosting, Cloud GPU & LLM API Server</title>
+
+  <meta name="description" content="Run AI models for free with Google Colab GPU. Host Qwen, Ollama and open-source LLMs, create your own AI API endpoint, and connect Claude Code without expensive GPU VPS hosting or paid API subscriptions.">
+
+  <meta name="keywords" content="LocalMind, free AI hosting, free AI model hosting, free LLM hosting, free GPU hosting, free cloud GPU, free AI VPS, free VPS alternative, AI model hosting, run AI models for free, host AI models online, self hosted AI, open source AI hosting, Ollama hosting, Ollama cloud hosting, Qwen hosting, Google Colab GPU, free AI inference, free AI API, private AI server, Claude Code Ollama, Claude Code local model, Anthropic compatible API, LLM server, cloud AI server, AI inference server, machine learning hosting, open source LLM deployment, free AI server, AI cloud hosting, free GPU server">
+
+  <meta name="author" content="Jahidul Islam Zim">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="googlebot" content="index, follow">
+  <meta name="theme-color" content="#18232F">
+  <meta name="application-name" content="LocalMind">
+  <meta name="language" content="English">
+
+  <!-- Canonical -->
+  <link rel="canonical" href="https://jahidulislamzim.github.io/LocalMind/">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="LocalMind">
+  <meta property="og:title" content="LocalMind – Run AI Models for Free with Cloud GPU">
+  <meta property="og:description" content="Turn Google Colab into your own AI server. Run Qwen, Ollama and open-source AI models, create your own API endpoint, and connect Claude Code without expensive GPU VPS hosting.">
+  <meta property="og:url" content="https://jahidulislamzim.github.io/LocalMind/">
+  <meta property="og:image" content="https://jahidulislamzim.github.io/LocalMind/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="LocalMind - Free AI Model Hosting">
+  <meta property="og:locale" content="en_US">
+
+  <!-- Twitter / X -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="LocalMind – Free AI Model Hosting">
+  <meta name="twitter:description" content="Run open-source AI models for free with Google Colab GPU. Host Ollama, Qwen and your own AI API endpoint. Connect Claude Code without expensive API bills.">
+  <meta name="twitter:image" content="https://jahidulislamzim.github.io/LocalMind/assets/og-image.png">
+
+  <!-- Favicon -->
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+
+  <!-- Performance -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- CSS -->
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+
+<body>
+  <a class="skip" href="#start">Skip to the setup guide</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#top" aria-label="LocalMind, back to top">
+        <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="7" fill="#18232F"/><path d="M8 20h5l3-8 3 8h5" fill="none" stroke="#EDF1F3" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24" cy="20" r="2.6" fill="#F5B700"/></svg>
+        <span>LocalMind</span>
+      </a>
+      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="topnav">Menu</button>
+      <nav id="topnav" class="topnav" aria-label="Main">
+        <a href="#start">Quick start</a>
+        <a href="#connect">Connect</a>
+        <a href="#settings">Settings</a>
+        <a href="#help">Help</a>
+        <a href="#credits">Credits</a>
+        <a class="nav-github" data-repo-link href="#">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero: the request path from the user's computer to the model -->
+    <section class="hero">
+      <div class="hero-text">
+        <h1>Use Claude Code with a free Colab GPU.</h1>
+        <p class="lead">One Colab cell starts a Qwen 3.5 model and gives you a private web address. Point Claude Code at it from Windows, macOS or Linux. No paid API needed.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" data-colab-link href="#">Open in Colab</a>
+          <a class="btn btn-ghost" href="#start">Read the setup guide</a>
+        </div>
+        <p class="hero-note">Setup takes about 5 minutes the first time and about 1 minute after that.</p>
+      </div>
+
+      <figure class="route" aria-label="How a request travels: your computer, Cloudflare tunnel, gateway, Ollama, then GPU or RAM.">
+        <svg class="route-svg" viewBox="0 0 520 360" role="img" aria-hidden="true">
+          <path id="cable" class="cable" d="M90 50 H400 C480 50 480 180 400 180 H150 C70 180 70 310 150 310 H420"/>
+          <circle class="packet" r="7"><animateMotion dur="6s" repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="linear"><mpath href="#cable"/></animateMotion></circle>
+        </svg>
+        <ol class="route-nodes">
+          <li style="--x:17.3%;--y:13.9%"><b>Your computer</b><span>Claude Code</span></li>
+          <li style="--x:76.9%;--y:13.9%"><b>Cloudflare</b><span>Secure tunnel</span></li>
+          <li style="--x:50%;--y:50%"><b>Gateway</b><span>Checks every reply</span></li>
+          <li style="--x:28.8%;--y:86.1%"><b>Ollama</b><span>Qwen 3.5 model</span></li>
+          <li style="--x:80.8%;--y:86.1%" class="node-end"><b>GPU</b><span>or RAM without a GPU</span></li>
+        </ol>
+      </figure>
+    </section>
+
+    <div class="layout">
+      <aside class="toc" aria-label="On this page">
+        <p class="toc-title">On this page</p>
+        <ol>
+          <li><a href="#start">Quick start</a></li>
+          <li><a href="#connect">Connect your computer</a></li>
+          <li><a href="#permanent">Permanent setup</a></li>
+          <li><a href="#features">What the script does</a></li>
+          <li><a href="#devices">GPU or CPU</a></li>
+          <li><a href="#settings">Settings</a></li>
+          <li><a href="#fixed-url">Fixed URL</a></li>
+          <li><a href="#helpers">Helper commands</a></li>
+          <li><a href="#help">Troubleshooting</a></li>
+          <li><a href="#safety">Safety</a></li>
+          <li><a href="#credits">Credits</a></li>
+        </ol>
+      </aside>
+
+      <div class="content">
+        <!-- Quick start: a real sequence, so numbered steps -->
+        <section id="start" class="block">
+          <h2>Quick start</h2>
+          <p>You need a Google account and Claude Code on your computer. <a href="https://code.claude.com/docs" rel="noopener">Install Claude Code</a> first if you have not done it yet.</p>
+          <ol class="steps">
+            <li>
+              <h3>Open the notebook in Colab</h3>
+              <p>Click <a data-colab-link href="#">Open in Colab</a>. You can also make a new notebook and paste <code>localmind.py</code> into one cell.</p>
+            </li>
+            <li>
+              <h3>Choose a GPU</h3>
+              <p>In Colab, open <b>Runtime</b>, then <b>Change runtime type</b>, then pick <b>T4 GPU</b>. No GPU available? The script still works on the CPU, only slower.</p>
+            </li>
+            <li>
+              <h3>Run the cell</h3>
+              <p>Press the play button. Allow Google Drive access when Colab asks. Drive keeps the model and your key, so the next start is fast.</p>
+            </li>
+            <li>
+              <h3>Wait for “Ready”</h3>
+              <p>Each step shows one line with a spinner. When all lines show a check mark, a green <b>Ready</b> box appears with your web address and API key.</p>
+            </li>
+            <li>
+              <h3>Connect Claude Code</h3>
+              <p>Copy the one line for your terminal from the Ready box, paste it and press Enter. Claude Code starts and uses your Colab model. You can also build the line below.</p>
+            </li>
+          </ol>
+        </section>
+
+        <!-- Command builder -->
+        <section id="connect" class="block">
+          <h2>Connect your computer</h2>
+          <p>Paste the <b>Endpoint</b> and <b>API key</b> from the Ready box. The commands below update for you.</p>
+
+          <form class="builder" autocomplete="off" novalidate>
+            <div class="field">
+              <label for="in-url">Endpoint</label>
+              <input id="in-url" type="url" inputmode="url" spellcheck="false" placeholder="https://your-words.trycloudflare.com">
+              <p class="field-msg" id="msg-url" aria-live="polite"></p>
+            </div>
+            <div class="field">
+              <label for="in-key">API key</label>
+              <input id="in-key" type="text" spellcheck="false" placeholder="sk-local-…">
+              <p class="field-msg" id="msg-key" aria-live="polite"></p>
+            </div>
+          </form>
+
+          <div class="tabs" data-tabs>
+            <div class="tablist" role="tablist" aria-label="Your terminal">
+              <button role="tab" id="tab-sh" aria-controls="panel-sh" aria-selected="true">macOS / Linux</button>
+              <button role="tab" id="tab-ps" aria-controls="panel-ps" aria-selected="false" tabindex="-1">Windows PowerShell</button>
+              <button role="tab" id="tab-cmd" aria-controls="panel-cmd" aria-selected="false" tabindex="-1">Windows CMD</button>
+            </div>
+            <div role="tabpanel" id="panel-sh" aria-labelledby="tab-sh">
+              <p>Works in Terminal (zsh) on macOS and in bash on Linux.</p>
+              <div class="code"><pre><code data-out="sh"></code></pre><button class="copy" type="button">Copy</button></div>
+            </div>
+            <div role="tabpanel" id="panel-ps" aria-labelledby="tab-ps" hidden>
+              <p>Open PowerShell (Windows Terminal is fine) and paste the line.</p>
+              <div class="code"><pre><code data-out="ps"></code></pre><button class="copy" type="button">Copy</button></div>
+            </div>
+            <div role="tabpanel" id="panel-cmd" aria-labelledby="tab-cmd" hidden>
+              <p>For the classic Command Prompt. It uses the <code>curl</code> that comes with Windows 10 and 11.</p>
+              <div class="code"><pre><code data-out="cmd"></code></pre><button class="copy" type="button">Copy</button></div>
+            </div>
+          </div>
+          <p class="note">These lines only set settings for this one terminal window. Close the window and they are gone. For settings that stay, read <a href="#permanent">Permanent setup</a>.</p>
+        </section>
+
+        <section id="permanent" class="block">
+          <h2>Permanent setup</h2>
+          <p>Claude Code also reads settings from a file, so you never type them again. This is best with a <a href="#fixed-url">fixed URL</a>, because the free URL changes on every run.</p>
+          <div class="builder builder-row">
+            <div class="field">
+              <label for="in-device">Device</label>
+              <select id="in-device">
+                <option value="gpu">GPU</option>
+                <option value="cpu">CPU (no GPU)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="in-ctx">Context</label>
+              <select id="in-ctx">
+                <option value="131072">131,072</option>
+                <option value="98304">98,304</option>
+                <option value="65536" selected>65,536</option>
+                <option value="49152">49,152</option>
+                <option value="32768">32,768</option>
+                <option value="24576">24,576</option>
+              </select>
+            </div>
+          </div>
+          <p class="hint">Pick the context number shown on the <b>Load model</b> line in Colab.</p>
+          <p>Add this to the file below, then just run <code>claude</code>:</p>
+          <ul class="paths">
+            <li><b>macOS / Linux</b> <code>~/.claude/settings.json</code></li>
+            <li><b>Windows</b> <code>%USERPROFILE%\.claude\settings.json</code></li>
+          </ul>
+          <div class="code code-scroll"><pre><code data-out="json"></code></pre><button class="copy" type="button">Copy</button></div>
+          <p class="note">Does the file already have content? Add the <code>env</code> part to it. Do not replace the whole file.</p>
+        </section>
+
+        <section id="features" class="block">
+          <h2>What the script does</h2>
+          <dl class="features">
+            <div><dt>Saves to Google Drive</dt><dd>The model, Ollama, your API key and the best context size stay in Drive. Later starts skip the downloads.</dd></div>
+            <div><dt>Picks GPU or CPU by itself</dt><dd>With a GPU it uses the 9B model. Without one it uses the 4B model in system RAM.</dd></div>
+            <div><dt>Fills the memory</dt><dd>It tests context sizes and keeps the largest one that fits fully in GPU memory, or in free RAM.</dd></div>
+            <div><dt>Works on every OS</dt><dd>It detects Windows, macOS or Linux on each request and gives the model the right shell rules.</dd></div>
+            <div><dt>Checks shell commands</dt><dd>Every Bash command is checked first. A broken command goes back to the model to fix, before it reaches your computer.</dd></div>
+            <div><dt>Repairs tool calls</dt><dd>When the model writes a tool call as plain text, the gateway turns it into a real one.</dd></div>
+            <div><dt>Keeps files in your project</dt><dd>Paths like <code>/Downloads/site</code> are moved inside your working folder.</dd></div>
+            <div><dt>Restarts itself</dt><dd>A watchdog restarts Ollama, the gateway or the tunnel if one of them stops.</dd></div>
+          </dl>
+        </section>
+
+        <section id="devices" class="block">
+          <h2>GPU or CPU</h2>
+          <p>The script chooses for you. This is what to expect on Colab:</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col"></th><th scope="col">T4 GPU</th><th scope="col">CPU only</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Model</th><td>Qwen 3.5 9B</td><td>Qwen 3.5 4B</td></tr>
+                <tr><th scope="row">Memory used</th><td>GPU memory (15 GB)</td><td>System RAM (about 12 GB)</td></tr>
+                <tr><th scope="row">Context</th><td>Up to 131K tokens</td><td>About 49K to 65K tokens</td></tr>
+                <tr><th scope="row">Speed</th><td>About 40 to 60 tokens/s</td><td>About 3 to 8 tokens/s</td></tr>
+                <tr><th scope="row">First Claude Code reply</th><td>A few seconds</td><td>Several minutes</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note">The first request is slow on CPU because Claude Code sends a long starting prompt. Later requests reuse that work and are faster. These numbers are estimates and change with each machine.</p>
+        </section>
+
+        <section id="settings" class="block">
+          <h2>Settings</h2>
+          <p>All settings are at the top of <code>localmind.py</code>, in the <b>CONFIG</b> part. The defaults work for most people.</p>
+          <div class="table-wrap">
+            <table class="settings">
+              <thead><tr><th scope="col">Setting</th><th scope="col">Default</th><th scope="col">What it changes</th></tr></thead>
+              <tbody>
+                <tr><td><code>PROFILE</code></td><td><code>"balanced"</code></td><td><code>"fast"</code> uses the 4B model, about 2× faster. <code>"balanced"</code> uses 9B for better answers.</td></tr>
+                <tr><td><code>USE_DRIVE</code></td><td><code>True</code></td><td>Saves files to Google Drive so later starts are fast.</td></tr>
+                <tr><td><code>KV_CACHE_TYPE</code></td><td><code>"f16"</code></td><td><code>"q8_0"</code> uses half the memory, so a larger context fits.</td></tr>
+                <tr><td><code>MAX_CONTEXT</code></td><td><code>131072</code></td><td>The largest context the script will try.</td></tr>
+                <tr><td><code>REFIT_CONTEXT</code></td><td><code>False</code></td><td><code>True</code> tests the context sizes again, for example after you change the model.</td></tr>
+                <tr><td><code>UPDATE_MODEL</code></td><td><code>False</code></td><td><code>True</code> checks Ollama for a newer build of the model.</td></tr>
+                <tr><td><code>UPDATE_RUNTIME</code></td><td><code>False</code></td><td><code>True</code> installs the newest Ollama and updates the Drive copy.</td></tr>
+                <tr><td><code>THINKING</code></td><td><code>False</code></td><td><code>True</code> gives deeper reasoning, but replies are much slower.</td></tr>
+                <tr><td><code>CPU_PROFILE</code></td><td><code>"fast"</code></td><td>Model used without a GPU. <code>None</code> keeps the <code>PROFILE</code> model.</td></tr>
+                <tr><td><code>RAM_RESERVE_GB</code></td><td><code>1.5</code></td><td>RAM kept free in CPU mode so Colab stays stable.</td></tr>
+                <tr><td><code>API_KEY</code></td><td><code>""</code></td><td>Your own key. Empty means the key saved in Drive, or a new random one.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="fixed-url" class="block">
+          <h2>Fixed URL <span class="tag">optional</span></h2>
+          <p>The free address (<code>*.trycloudflare.com</code>) changes every time you run the cell. With a free Cloudflare account and your own domain, you can keep one address forever.</p>
+          <ol class="steps steps-compact">
+            <li><p>In the Cloudflare dashboard, open <b>Zero Trust</b>, then <b>Networks</b>, then <b>Tunnels</b>, and create a tunnel.</p></li>
+            <li><p>Add a public hostname, for example <code>claude.yourdomain.com</code>, with the service <code>http://localhost:8000</code>.</p></li>
+            <li><p>Copy the tunnel token. In Colab, open the key icon (<b>Secrets</b>) and add <code>CF_TUNNEL_TOKEN</code> and <code>PUBLIC_HOSTNAME</code>.</p></li>
+            <li><p>Run the cell again. The Ready box now says <b>fixed URL</b>. Use <a href="#permanent">Permanent setup</a> once and you are done.</p></li>
+          </ol>
+          <p class="note">Cloudflare can change its menu names. If a name above looks different, look for the tunnels page under Zero Trust.</p>
+        </section>
+
+        <section id="helpers" class="block">
+          <h2>Helper commands</h2>
+          <p>After setup, type these in a new Colab cell:</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Command</th><th scope="col">What it does</th></tr></thead>
+              <tbody>
+                <tr><td><code>status()</code></td><td>Shows requests, repairs, fixes, the loaded model and memory in use.</td></tr>
+                <tr><td><code>logs()</code></td><td>Shows the last 30 lines of the gateway log. Use <code>logs(100)</code> for more.</td></tr>
+                <tr><td><code>restart_tunnel()</code></td><td>Starts a new tunnel and shows the Ready box again.</td></tr>
+                <tr><td><code>backup_now()</code></td><td>Copies the model and Ollama to Google Drive now.</td></tr>
+                <tr><td><code>show_banner()</code></td><td>Shows the Ready box with your connect commands again.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="help" class="block">
+          <h2>Troubleshooting</h2>
+          <div class="faq">
+            <details>
+              <summary>Claude Code says the API key is invalid (401)</summary>
+              <p>The key in your terminal does not match the key in Colab. Copy the connect line from the Ready box again and run it. If you set <code>API_KEY</code> yourself, use that same key.</p>
+            </details>
+            <details>
+              <summary>It worked yesterday, but now it cannot connect</summary>
+              <p>The free URL changes on every run. Run the new connect line from the Ready box. To stop this, set up a <a href="#fixed-url">fixed URL</a>.</p>
+            </details>
+            <details>
+              <summary>The first reply takes very long</summary>
+              <p>In CPU mode this is normal: the first prompt can take several minutes. Later replies are faster. For normal speed, choose a T4 GPU runtime.</p>
+            </details>
+            <details>
+              <summary>“Load model” says “partly on CPU”</summary>
+              <p>The model does not fit fully in GPU memory, so it runs slower. Set <code>PROFILE = "fast"</code> or <code>KV_CACHE_TYPE = "q8_0"</code>, then run the cell again.</p>
+            </details>
+            <details>
+              <summary>“Storage” says Drive is not mounted</summary>
+              <p>Colab did not get Drive access. Run the cell again and allow access in the popup. Without Drive, everything downloads again on each start and the API key changes.</p>
+            </details>
+            <details>
+              <summary>“Ollama server” asks for version 0.14 or newer</summary>
+              <p>Your saved Ollama is too old for the Anthropic API. Set <code>UPDATE_RUNTIME = True</code> and run the cell once. Then set it back to <code>False</code>.</p>
+            </details>
+            <details>
+              <summary>Colab disconnected</summary>
+              <p>Free Colab sessions stop after some time, or when the browser tab is idle. Run the cell again. With Drive on, restarting takes about one minute.</p>
+            </details>
+            <details>
+              <summary>A shell command failed on Windows</summary>
+              <p>The gateway already checks every Bash command and fixes common Windows mistakes. If a command still fails, the model sees the error and tries again. Install <a href="https://git-scm.com/downloads/win" rel="noopener">Git for Windows</a> so Claude Code has Git Bash.</p>
+            </details>
+          </div>
+        </section>
+
+        <section id="safety" class="block">
+          <h2>Safety</h2>
+          <ul class="plain-list">
+            <li>Your API key works like a password. Anyone with your URL and key can use your Colab model.</li>
+            <li>The connect lines contain your key. Do not post them or share screenshots of them.</li>
+            <li>Need a new key? Delete <code>state.json</code> in the <code>LocalMind</code> folder in Google Drive and run the cell again.</li>
+            <li>Follow the Google Colab and Cloudflare terms of use.</li>
+          </ul>
+        </section>
+
+        <section id="credits" class="block">
+          <h2>Credits</h2>
+          <div class="author">
+            <img class="author-photo" src="https://github.com/jahidulislamzim.png?size=192" width="96" height="96" alt="Jahidul Islam Zim" loading="lazy">
+            <div>
+              <p class="author-name">Jahidul Islam Zim</p>
+              <p class="author-role">Creator and maintainer of LocalMind. Software Engineer, UI and UX Designer, and MERN Stack Developer.</p>
+              <ul class="author-links">
+                <li><a class="btn btn-small btn-primary" href="https://github.com/jahidulislamzim" rel="noopener">GitHub</a></li>
+                <li><a class="btn btn-small btn-ghost" href="https://jahidulislamzim.vercel.app" rel="noopener">Portfolio</a></li>
+                <li><a class="btn btn-small btn-ghost" href="https://www.linkedin.com/in/jahidulislamzim/" rel="noopener">LinkedIn</a></li>
+              </ul>
+            </div>
+          </div>
+
+          <h3 class="sub">Built with</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th scope="col">Project</th><th scope="col">Used for</th></tr></thead>
+              <tbody>
+                <tr><td><a href="https://ollama.com" rel="noopener">Ollama</a></td><td>Runs the model and serves the Anthropic-compatible API</td></tr>
+                <tr><td><a href="https://huggingface.co/Qwen" rel="noopener">Qwen 3.5</a></td><td>The language model, by the Qwen team at Alibaba Cloud</td></tr>
+                <tr><td><a href="https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/" rel="noopener">Cloudflare Tunnel</a></td><td>The secure public web address</td></tr>
+                <tr><td><a href="https://fastapi.tiangolo.com" rel="noopener">FastAPI</a>, <a href="https://www.uvicorn.org" rel="noopener">Uvicorn</a>, <a href="https://www.python-httpx.org" rel="noopener">HTTPX</a></td><td>The gateway server</td></tr>
+                <tr><td><a href="https://colab.research.google.com" rel="noopener">Google Colab</a></td><td>Free GPU and CPU runtime</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Found a bug or have an idea? <a data-repo-link data-repo-path="/issues" href="#">Open an issue on GitHub</a>.</p>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <p>© 2026 <a href="https://github.com/jahidulislamzim" rel="noopener">Jahidul Islam Zim</a>. LocalMind is a community project. It is not made by or affiliated with Anthropic, Google, Alibaba (Qwen), Ollama or Cloudflare.</p>
+      <p><a data-repo-link href="#">Source on GitHub</a> <span aria-hidden="true">/</span> <a href="#top">Back to top</a></p>
+    </div>
+  </footer>
+
+  <script src="assets/js/main.js"></script>
+</body>
+</html>
