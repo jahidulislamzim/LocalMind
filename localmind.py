@@ -1,15 +1,21 @@
 # ==========================================================================
-#  Claude Local Gateway
+#  LocalMind
+#  Author  : Jahidul Islam Zim  (https://github.com/jahidulislamzim)
+#  Project : https://github.com/jahidulislamzim/LocalMind
+#  Guide   : https://jahidulislamzim.github.io/LocalMind/
+#
 #  Runs a local Qwen 3.5 model (Ollama) behind an Anthropic-compatible API,
 #  so Claude Code and Claude Desktop can use it from Windows, macOS or Linux.
 #
-#  Run in ONE Google Colab cell with a GPU runtime (T4 or better).
+#  Run in ONE Google Colab cell. A GPU runtime (T4 or better) is recommended;
+#  without a GPU the model runs on the CPU and uses the free system RAM.
 #
 #  Highlights
 #   - Google Drive cache : model, Ollama runtime, cloudflared, API key and the
 #                          measured context size are stored once and reused.
-#   - GPU auto-fit       : picks the largest context window that still runs
-#                          100% on the GPU, then remembers the result.
+#   - Auto device        : GPU when present, otherwise CPU + system RAM.
+#   - Memory auto-fit    : picks the largest context window that fits in VRAM
+#                          (or in free RAM on CPU), then remembers the result.
 #   - Claude Code aware  : client settings make Claude Code compact its own
 #                          context before the local window is full.
 #   - Cross-platform     : detects the client OS and shell on every request and
@@ -54,9 +60,18 @@ TOP_P          = 0.9
 TOP_K          = 20
 MAX_OUT_TOKENS = 16384          # capped at 1/4 of the context window
 
+# CPU fallback - used automatically when no GPU is found. The model then runs in system RAM.
+CPU_PROFILE            = "fast"     # model on CPU: "fast" (4B) is about 2x faster than "balanced" (9B); None = keep PROFILE
+CPU_CONTEXT_CANDIDATES = [65536, 49152, 32768, 24576]
+CPU_KV_CACHE_TYPE      = "q8_0"     # half the KV memory, so a larger context fits in RAM
+CPU_NUM_BATCH          = 512
+CPU_MAX_OUT_TOKENS     = 8192       # CPU writes about 3-8 tokens/s, so very long replies are capped
+CPU_TOOL_DESC_MAX      = 300        # shorter tool descriptions = shorter prompt = faster on CPU
+RAM_RESERVE_GB         = 1.5        # RAM kept free for Colab, the gateway and the tunnel
+
 # Google Drive cache
 USE_DRIVE      = True
-DRIVE_DIR      = "/content/drive/MyDrive/ClaudeLocalGateway"
+DRIVE_DIR      = "/content/drive/MyDrive/LocalMind"
 UPDATE_MODEL   = False          # True = check the Ollama registry for a newer model build
 UPDATE_RUNTIME = False          # True = reinstall the latest Ollama and refresh the Drive copy
 
@@ -107,7 +122,7 @@ FAKE_IDS = ["claude-sonnet-4-5-20250929", "claude-opus-4-1-20250805", "claude-ha
 # ==========================================================================
 
 MODEL_NAME       = PROFILES[PROFILE]
-SERVE_MODEL      = "claude-gateway"          # tuned variant with context, batch and sampling baked in
+SERVE_MODEL      = "localmind"          # tuned variant with context, batch and sampling baked in
 OLLAMA           = "http://127.0.0.1:11434"
 PROXY_PORT       = 8000
 LOCAL_MODELS_DIR = "/tmp/ollama_models"
@@ -123,7 +138,8 @@ CLOUDFLARED_URL  = "https://github.com/cloudflare/cloudflared/releases/latest/do
 
 # Runtime state shared by the setup, the watchdog and the helper functions.
 RT = {"drive": False, "state": {}, "key": "", "url": None, "named": False, "hostname": "", "cf_token": "",
-      "gpu": None, "ctx": None, "max_out": None, "tps": None, "fits": True,
+      "gpu": None, "device": "gpu", "kv": KV_CACHE_TYPE, "batch": NUM_BATCH, "threads": os.cpu_count() or 2,
+      "ctx": None, "max_out": None, "tps": None, "fits": True,
       "backup_model": False, "backup_runtime": False}
 
 
@@ -175,7 +191,7 @@ log = logging.getLogger("gateway")
 STATS = {"started": time.time(), "requests": 0, "tool_repairs": 0, "nudges": 0, "path_fixes": 0,
          "shell_fixes": 0, "syntax_retries": 0, "upstream_errors": 0, "in_tokens": 0, "out_tokens": 0}
 
-app = FastAPI(title="Claude Local Gateway")
+app = FastAPI(title="LocalMind Gateway")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 HDRS = {"content-type": "application/json", "anthropic-version": "2023-06-01"}
@@ -708,7 +724,7 @@ async def connect(shell: str, req: Request):
     proto = req.headers.get("x-forwarded-proto") or ("http" if host.startswith(("127.", "localhost")) else "https")
     env = {"ANTHROPIC_BASE_URL": proto + "://" + host, "ANTHROPIC_AUTH_TOKEN": API_KEY}
     env.update(CLIENT_ENV)
-    note = "Claude Code now uses the local gateway: " + env["ANTHROPIC_BASE_URL"]
+    note = "Claude Code now uses LocalMind: " + env["ANTHROPIC_BASE_URL"]
     if shell == "sh":
         body = "".join("export %s='%s'\n" % kv for kv in env.items()) + "echo '%s'\n" % note
     elif shell == "ps1":
@@ -1134,9 +1150,31 @@ def gpu_info():
     return name, int(float(total)), int(float(used))
 
 
+def ram_info():
+    """System RAM in MiB: (total, available)."""
+    info = {}
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                k, v = line.split(":", 1)
+                info[k] = int(v.split()[0]) // 1024
+    except OSError:
+        return 0, 0
+    return info.get("MemTotal", 0), info.get("MemAvailable", 0)
+
+
+def device_summary():
+    """One line describing where the model runs and how much memory it uses."""
+    if RT["device"] == "gpu":
+        g = gpu_info() or (RT["gpu"][0], RT["gpu"][1], 0)
+        return f"{g[0]} · {g[2] / 1024:.1f} / {g[1] / 1024:.1f} GB VRAM in use"
+    total, avail = ram_info()
+    return f"CPU · {RT['threads']} threads · {(total - avail) / 1024:.1f} / {total / 1024:.1f} GB RAM in use"
+
+
 # ============================== STATE (Drive) =============================
 def state_path():
-    return f"{DRIVE_DIR}/state.json" if RT["drive"] else "/content/claude_gateway_state.json"
+    return f"{DRIVE_DIR}/state.json" if RT["drive"] else "/content/localmind_state.json"
 
 
 def load_state():
@@ -1250,7 +1288,7 @@ def pull_model(name, step):
 def start_ollama():
     os.environ.update({
         "OLLAMA_MODELS": LOCAL_MODELS_DIR, "OLLAMA_HOST": "127.0.0.1:11434", "OLLAMA_ORIGINS": "*",
-        "OLLAMA_FLASH_ATTENTION": "1", "OLLAMA_KV_CACHE_TYPE": KV_CACHE_TYPE,
+        "OLLAMA_FLASH_ATTENTION": "1", "OLLAMA_KV_CACHE_TYPE": RT["kv"],
         "OLLAMA_NUM_PARALLEL": "1", "OLLAMA_MAX_LOADED_MODELS": "1", "OLLAMA_KEEP_ALIVE": "-1",
     })
     sh('pkill -f "ollama serve"')
@@ -1280,27 +1318,38 @@ def warm():
 
 
 def load_variant(ctx):
-    """Create the tuned variant with this context size, load it, and report whether it is 100% on the GPU."""
+    """Create the tuned variant with this context size and load it.
+
+    GPU mode: True when the model is 100% in VRAM.
+    CPU mode: True when the model loaded and at least RAM_RESERVE_GB of RAM is still free.
+    """
     unload(SERVE_MODEL)
+    params = {"num_ctx": ctx, "num_batch": RT["batch"], "temperature": TEMPERATURE, "top_p": TOP_P, "top_k": TOP_K}
+    if RT["device"] == "cpu":
+        params["num_thread"] = RT["threads"]
     r = requests.post(f"{OLLAMA}/api/create", json={
-        "model": SERVE_MODEL, "from": MODEL_NAME, "stream": False,
-        "parameters": {"num_ctx": ctx, "num_batch": NUM_BATCH, "temperature": TEMPERATURE,
-                       "top_p": TOP_P, "top_k": TOP_K}}, timeout=300)
+        "model": SERVE_MODEL, "from": MODEL_NAME, "stream": False, "parameters": params}, timeout=300)
     if r.status_code != 200:
         raise SetupError("Could not create the tuned model variant", r.text[:500])
-    if warm().status_code != 200:
+    if warm().status_code != 200:  # Ollama refuses a load that does not fit in memory
         return False
     for m in requests.get(f"{OLLAMA}/api/ps", timeout=10).json().get("models", []):
         if SERVE_MODEL in (m.get("name", "") + m.get("model", "")):
+            if RT["device"] == "cpu":
+                return ram_info()[1] >= RAM_RESERVE_GB * 1024
             return m.get("size_vram", 0) >= m.get("size", 1)
     return False
 
 
 def fit_context(step):
-    """Find the largest context window that runs fully on the GPU; reuse the saved answer when possible."""
-    key = f"{MODEL_NAME}|{KV_CACHE_TYPE}|{NUM_BATCH}|{RT['gpu'][0]}"
+    """Find the largest context window that fits the device (VRAM or RAM); reuse the saved answer when possible."""
+    if RT["device"] == "gpu":
+        hw, cands = RT["gpu"][0], CONTEXT_CANDIDATES
+    else:
+        hw, cands = f"cpu{RT['threads']}-{round(ram_info()[0] / 1024)}GB", CPU_CONTEXT_CANDIDATES
+    key = f"{MODEL_NAME}|{RT['kv']}|{RT['batch']}|{hw}"
     saved = RT["state"]["fit"].get(key)
-    cands = sorted({c for c in CONTEXT_CANDIDATES if c <= MAX_CONTEXT}, reverse=True) or [32768]
+    cands = sorted({c for c in cands if c <= MAX_CONTEXT}, reverse=True) or [32768]
     if saved and not REFIT_CONTEXT:
         cands = [saved] + [c for c in cands if c < saved]
     for ctx in cands:
@@ -1317,7 +1366,8 @@ def benchmark():
     try:
         b = requests.post(f"{OLLAMA}/api/generate", json={
             "model": SERVE_MODEL, "think": False, "stream": False, "keep_alive": -1,
-            "prompt": "Write a short paragraph about the sea.", "options": {"num_predict": 120}}, timeout=300).json()
+            "prompt": "Write a short paragraph about the sea.",
+            "options": {"num_predict": 120 if RT["device"] == "gpu" else 40}}, timeout=600).json()
         return b["eval_count"] / (b["eval_duration"] / 1e9)
     except Exception:
         return None
@@ -1335,7 +1385,7 @@ def client_env_extra():
         "CLAUDE_CODE_MAX_OUTPUT_TOKENS": str(max_out),
         "CLAUDE_CODE_AUTO_COMPACT_WINDOW": str(window),
         "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": str(pct),
-        "API_TIMEOUT_MS": "1800000",
+        "API_TIMEOUT_MS": "1800000" if RT["device"] == "gpu" else "3600000",  # CPU prompts take much longer
         "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
     }
 
@@ -1349,10 +1399,11 @@ def client_env(url):
 def write_gateway():
     cfg = {
         "api_key": RT["key"], "ollama_url": OLLAMA, "serve_model": SERVE_MODEL, "fake_ids": FAKE_IDS,
-        "display_name": f"Local {MODEL_NAME} (Colab)",
+        "display_name": f"LocalMind {MODEL_NAME} (Colab)",
         "max_out_tokens": RT["max_out"], "prompt_budget": RT["ctx"] - RT["max_out"] - 3000,
         "thinking": THINKING, "repair_toolcalls": REPAIR_TOOLCALLS, "nudge_retries": NUDGE_RETRIES,
-        "path_guard": PATH_GUARD, "shell_check": SHELL_CHECK, "tool_desc_max": TOOL_DESC_MAX,
+        "path_guard": PATH_GUARD, "shell_check": SHELL_CHECK,
+        "tool_desc_max": TOOL_DESC_MAX if RT["device"] == "gpu" else CPU_TOOL_DESC_MAX,
         "drop_tools": DROP_TOOLS, "keep_full": KEEP_FULL, "system_hint": SYSTEM_HINT, "os_hints": OS_HINTS,
         "client_env": client_env_extra(),
     }
@@ -1418,18 +1469,20 @@ def show_banner():
     env = client_env(url)
     url_note = "fixed URL" if RT["named"] else "new URL on every run"
     key_note = "saved in Drive, stays the same" if RT["drive"] else "new key every run (Drive off)"
-    gpu = gpu_info() or (RT["gpu"][0] if RT["gpu"] else "GPU", 0, 0)
-    speed = f" · {RT['tps']:.0f} tok/s" if RT["tps"] else ""
-    placement = "100% GPU" if RT["fits"] else "partly on CPU"
+    speed = f" · {RT['tps']:.1f} tok/s" if RT["tps"] else ""
+    if RT["device"] == "cpu":
+        placement = "CPU + RAM (no GPU)"
+    else:
+        placement = "100% GPU" if RT["fits"] else "partly on CPU"
     rows = [("Endpoint", f"{url}   ({url_note})"),
             ("API key", f"{key}   ({key_note})"),
             ("Model", f"{MODEL_NAME} · context {RT['ctx']:,} · {placement}{speed}"),
-            ("GPU", f"{gpu[0]} · {gpu[2] / 1024:.1f} / {gpu[1] / 1024:.1f} GB VRAM in use")]
+            ("Device", device_summary())]
     quick = [
         ("macOS / Linux (bash, zsh)", f"eval \"$(curl -fsSL '{url}/connect/sh?key={key}')\" && claude"),
         ("Windows PowerShell", f"irm '{url}/connect/ps1?key={key}' | iex; claude"),
-        ("Windows CMD", f'curl -fsSL "{url}/connect/cmd?key={key}" -o "%TEMP%\\claude-gateway.cmd" '
-                        f'&& call "%TEMP%\\claude-gateway.cmd" && claude'),
+        ("Windows CMD", f'curl -fsSL "{url}/connect/cmd?key={key}" -o "%TEMP%\\localmind.cmd" '
+                        f'&& call "%TEMP%\\localmind.cmd" && claude'),
     ]
     manual = [
         ("macOS / Linux", "\n".join(f"export {k}='{v}'" for k, v in env.items()) + "\nclaude"),
@@ -1438,6 +1491,7 @@ def show_banner():
     ]
     persist = json.dumps({"env": env}, indent=2)
     helpers = "status()   logs()   restart_tunnel()   backup_now()   show_banner()"
+    credit = "LocalMind by Jahidul Islam Zim - github.com/jahidulislamzim/LocalMind"
 
     if not _RICH:
         print("\n" + "=" * 72 + "\nREADY\n" + "=" * 72)
@@ -1445,7 +1499,7 @@ def show_banner():
             print(f"{k:<10}{v}")
         for title, cmd in quick:
             print(f"\n# {title}\n{cmd}")
-        print(f"\n# Claude Desktop: base URL + API key above, auth scheme x-api-key\n# Helpers: {helpers}")
+        print(f"\n# Claude Desktop: base URL + API key above, auth scheme x-api-key\n# Helpers: {helpers}\n# {credit}")
         return
 
     def code(text):
@@ -1463,6 +1517,9 @@ def show_banner():
         f'padding:12px 16px;margin:12px 0">',
         f'<div style="font-size:15px;font-weight:700;color:{C_OK};margin-bottom:6px">✔ Ready</div>',
         f'<table style="border-collapse:collapse;margin-bottom:10px;font-size:13px">{table}</table>',
+        *([f'<div style="color:{C_WARN};margin-bottom:8px">CPU mode: the first Claude Code request can take '
+           f'several minutes while the long prompt is processed. Later requests reuse the cache and are '
+           f'faster. For normal speed use a GPU runtime.</div>'] if RT["device"] == "cpu" else []),
         f'<div style="color:{C_DIM}">Connect Claude Code - run ONE line in your terminal:</div>',
     ]
     for title, cmd in quick:
@@ -1480,6 +1537,10 @@ def show_banner():
         '</details>',
         f'<div style="margin-top:8px">{_esc("Claude Desktop: use the base URL and API key above, auth scheme x-api-key.")}</div>',
         f'<div style="color:{C_DIM}">Helpers in a new cell: {_esc(helpers)}</div>',
+        f'<div style="color:{C_DIM};margin-top:10px;padding-top:8px;border-top:1px solid rgba(127,127,127,.25)">'
+        f'LocalMind by <a href="https://github.com/jahidulislamzim" target="_blank">Jahidul Islam Zim</a> · '
+        f'<a href="https://jahidulislamzim.github.io/LocalMind/" target="_blank">Setup guide</a> · '
+        f'<a href="https://github.com/jahidulislamzim/LocalMind" target="_blank">GitHub</a></div>',
         '</div>',
     ]
     display(HTML("".join(parts)))
@@ -1494,9 +1555,7 @@ def status():
     except Exception as e:
         print(f"Gateway not reachable: {e}")
     print(sh("/usr/local/bin/ollama ps").stdout)
-    g = gpu_info()
-    if g:
-        print(f"GPU {g[0]}: {g[2] / 1024:.1f} / {g[1] / 1024:.1f} GB in use")
+    print(device_summary())
 
 
 def logs(n=30):
@@ -1563,15 +1622,32 @@ def watchdog():
 
 # ============================== SETUP =====================================
 def main():
+    global MODEL_NAME
     t_start = time.time()
-    CON.header("Claude Local Gateway", f"{MODEL_NAME} · profile {PROFILE} · KV {KV_CACHE_TYPE}")
 
-    # 1. GPU
-    with CON.step("GPU") as s:
-        RT["gpu"] = gpu_info()
-        if not RT["gpu"]:
-            raise SetupError("No GPU found.", "In Colab: Runtime > Change runtime type > T4 GPU, then run again.")
-        s.ok(f"{RT['gpu'][0]} · {RT['gpu'][1] / 1024:.1f} GB VRAM")
+    # Choose the device before anything else: GPU when present, otherwise CPU + system RAM.
+    RT["gpu"] = gpu_info()
+    if RT["gpu"]:
+        RT.update(device="gpu", kv=KV_CACHE_TYPE, batch=NUM_BATCH)
+    else:
+        RT.update(device="cpu", kv=CPU_KV_CACHE_TYPE, batch=CPU_NUM_BATCH)
+        if CPU_PROFILE:
+            MODEL_NAME = PROFILES[CPU_PROFILE]
+    CON.header("LocalMind",
+               f"{MODEL_NAME} · {RT['device'].upper()} mode · KV {RT['kv']} · batch {RT['batch']}")
+
+    # 1. Device
+    with CON.step("Device") as s:
+        if RT["device"] == "gpu":
+            s.ok(f"{RT['gpu'][0]} · {RT['gpu'][1] / 1024:.1f} GB VRAM")
+        else:
+            total, avail = ram_info()
+            usable = avail / 1024 - RAM_RESERVE_GB
+            if usable < 4:
+                raise SetupError(f"Only {avail / 1024:.1f} GB RAM is free.",
+                                 "CPU mode needs about 5 GB free RAM. Restart the runtime or use a GPU runtime.")
+            s.warn(f"no GPU found · CPU mode · {RT['threads']} threads · "
+                   f"{avail / 1024:.1f} of {total / 1024:.1f} GB RAM free")
 
     # 2. Storage, saved state and access key
     with CON.step("Storage") as s:
@@ -1638,7 +1714,7 @@ def main():
         if version_tuple(ver) < (0, 14, 0):
             s.warn(f"v{ver} - 0.14+ is needed for the Anthropic API; set UPDATE_RUNTIME = True")
         else:
-            s.ok(f"v{ver} · flash attention on · KV cache {KV_CACHE_TYPE}")
+            s.ok(f"v{ver} · flash attention on · KV cache {RT['kv']}")
 
     # 6. Model: this VM, then Drive, then the Ollama registry
     with CON.step("Model") as s:
@@ -1658,19 +1734,26 @@ def main():
             raise SetupError(f"{MODEL_NAME} is not available after download", log_tail(OLLAMA_LOG, 20))
         s.ok(f"{MODEL_NAME} · {source}")
 
-    # 7. Load into GPU with the largest context that fits
-    with CON.step("GPU load") as s:
+    # 7. Load into GPU (or RAM) with the largest context that fits
+    with CON.step("Load model") as s:
         RT["ctx"], RT["fits"] = fit_context(s)
-        RT["max_out"] = min(MAX_OUT_TOKENS, RT["ctx"] // 4)
+        cap = MAX_OUT_TOKENS if RT["device"] == "gpu" else CPU_MAX_OUT_TOKENS
+        RT["max_out"] = min(cap, RT["ctx"] // 4)
         s.update(f"context {RT['ctx']:,} loaded · measuring speed")
         RT["tps"] = benchmark()
-        g = gpu_info()
-        detail = (f"context {RT['ctx']:,} · {g[2] / 1024:.1f}/{g[1] / 1024:.1f} GB VRAM"
-                  + (f" · {RT['tps']:.0f} tok/s" if RT["tps"] else ""))
-        if RT["fits"]:
-            s.ok(detail)
+        if RT["device"] == "gpu":
+            g = gpu_info()
+            mem = f"{g[2] / 1024:.1f}/{g[1] / 1024:.1f} GB VRAM"
         else:
+            total, avail = ram_info()
+            mem = f"{(total - avail) / 1024:.1f}/{total / 1024:.1f} GB RAM"
+        detail = f"context {RT['ctx']:,} · {mem}" + (f" · {RT['tps']:.1f} tok/s" if RT["tps"] else "")
+        if RT["device"] == "gpu" and not RT["fits"]:
             s.warn(detail + " · partly on CPU (try PROFILE='fast' or KV 'q8_0')")
+        elif RT["device"] == "cpu" and not RT["fits"]:
+            s.warn(detail + " · RAM is tight")
+        else:
+            s.ok(detail)
 
     # 8. Gateway
     with CON.step("Gateway") as s:
@@ -1682,7 +1765,8 @@ def main():
             t = requests.post(f"http://127.0.0.1:{PROXY_PORT}/v1/messages",
                               headers={"x-api-key": RT["key"], "anthropic-version": "2023-06-01"},
                               json={"model": FAKE_IDS[0], "max_tokens": 32,
-                                    "messages": [{"role": "user", "content": "Say OK"}]}, timeout=180)
+                                    "messages": [{"role": "user", "content": "Say OK"}]},
+                              timeout=180 if RT["device"] == "gpu" else 900)
             if t.status_code == 200:
                 s.ok(f"Anthropic Messages API on port {PROXY_PORT} · self-test passed")
             else:
